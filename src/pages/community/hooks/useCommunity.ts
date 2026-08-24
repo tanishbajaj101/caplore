@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { readStoredUser } from "../../../auth/storage";
 import { useObjectUrlPreviews } from "../../../hooks/useObjectUrlPreviews";
+import { updateProfile as updateProfileRequest, type ProfileUpdateInput } from "../../../api/profile";
 import { requestCommunityJson } from "../api";
 import type {
   CommunityComment,
   CommunityPost,
   CommunityStatus,
+  CompanySearchResult,
   Connection,
   ConnectionRequest,
   Suggestion,
+  TrendingTopic,
+  TrendingCategoryGroup,
   UserProfile,
 } from "../types";
+
+type PostUpdatePayload = {
+  body?: string;
+  category?: string;
+  taggedCompanyIds?: number[];
+};
 
 const MAX_IMAGES = 6;
 
@@ -19,34 +29,55 @@ export function useCommunity() {
   const token = user.token ?? "";
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<CommunityStatus>({ state: "", message: "" });
-  
+
   // Profile state
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
 
   // Feed state
-  const [feedType, setFeedType] = useState<"feed" | "bookmarks">("feed");
   const [feedCategory, setFeedCategory] = useState<string>("all");
+  const [feedHashtag, setFeedHashtag] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
-  
+
   // Post composing state
   const [postCategory, setPostCategory] = useState("deal_insight");
   const [postText, setPostText] = useState("");
   const [postFiles, setPostFiles] = useState<File[]>([]);
+  const [postTaggedCompanies, setPostTaggedCompanies] = useState<CompanySearchResult[]>([]);
   const [posting, setPosting] = useState(false);
   const previews = useObjectUrlPreviews(postFiles);
-  
+
   // Social/Interaction state
   const [comments, setComments] = useState<Record<number, CommunityComment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<number, string>>({});
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
-  
+
   // Connections state
   const [connections, setConnections] = useState<Connection[]>([]);
   const [requests, setRequests] = useState<ConnectionRequest[]>([]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+
+  // Trending state
+  const [trendingTopics, setTrendingTopics] = useState<TrendingTopic[]>([]);
+
+  const loadTrendingHashtags = useCallback(async () => {
+    if (!token) return;
+    try {
+      const result = await requestCommunityJson<{ trending: TrendingTopic[]; categories: TrendingCategoryGroup[] }>(
+        "/api/community/trending-hashtags",
+        token,
+      );
+      setTrendingTopics(result.trending ?? []);
+    } catch {
+      // Non-blocking for trending topics
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadTrendingHashtags();
+  }, [loadTrendingHashtags]);
 
   const loadComments = useCallback(async (postId: number) => {
     try {
@@ -88,12 +119,14 @@ export function useCommunity() {
 
     try {
       const currentCursor = isLoadMore ? cursor : null;
-      let endpoint = feedType === "bookmarks" ? "/api/community/bookmarks" : "/api/community/feed";
-      
+      let endpoint = feedCategory === "saved" ? "/api/community/bookmarks" : "/api/community/feed";
+
       const queryParams = new URLSearchParams();
+      queryParams.append("limit", "6");
       if (currentCursor) queryParams.append("before", currentCursor);
-      if (feedType === "feed" && feedCategory !== "all") queryParams.append("category", feedCategory);
-      
+      if (feedCategory !== "all" && feedCategory !== "saved") queryParams.append("category", feedCategory);
+      if (feedHashtag) queryParams.append("hashtag", feedHashtag);
+
       const queryString = queryParams.toString();
       if (queryString) endpoint += `?${queryString}`;
 
@@ -108,10 +141,17 @@ export function useCommunity() {
       setCursor(feedResult.nextCursor || null);
       setHasMore(!!feedResult.nextCursor);
 
+      // Preload comments for posts with comments so inline previews are visible
+      feedResult.posts.forEach((p) => {
+        if (p.commentCount > 0) {
+          void loadComments(p.id);
+        }
+      });
+
       if (connectionsResult) setConnections(connectionsResult.connections);
       if (requestsResult) setRequests(requestsResult.requests);
       if (suggestionsResult) setSuggestions(suggestionsResult.suggestions);
-      
+
       setStatus({ state: "", message: "" });
     } catch (error) {
       setStatus({
@@ -121,11 +161,11 @@ export function useCommunity() {
     } finally {
       if (!isLoadMore) setLoading(false);
     }
-  }, [loadComments, token, feedType, feedCategory, cursor]);
+  }, [loadComments, token, feedCategory, feedHashtag, cursor]);
 
   useEffect(() => {
     void loadFeed(false);
-  }, [feedType, feedCategory, token]);
+  }, [feedCategory, feedHashtag, token]);
 
   const loadUserProfile = useCallback(async () => {
     if (!user.username || !token) return;
@@ -133,7 +173,7 @@ export function useCommunity() {
     try {
       const result = await requestCommunityJson<{ profile: UserProfile }>(
         `/api/profile/${user.username}`,
-        token
+        token,
       );
       setProfile(result.profile);
     } catch (error) {
@@ -146,6 +186,16 @@ export function useCommunity() {
   useEffect(() => {
     void loadUserProfile();
   }, [loadUserProfile]);
+
+  const updateProfile = useCallback(
+    async (updates: ProfileUpdateInput) => {
+      if (!user.username || !token) throw new Error("You must be logged in to edit your profile.");
+      const updated = await updateProfileRequest(user.username, token, updates);
+      setProfile(updated);
+      return updated;
+    },
+    [user.username, token],
+  );
 
   const withBusy = useCallback(async (key: string, action: () => Promise<void>) => {
     setBusyIds((current) => new Set(current).add(key));
@@ -208,15 +258,22 @@ export function useCommunity() {
 
       const result = await requestCommunityJson<{ post: CommunityPost }>("/api/community/posts", token, {
         method: "POST",
-        body: JSON.stringify({ body: text, imageKeys, category: postCategory }),
+        body: JSON.stringify({
+          body: text,
+          imageKeys,
+          category: postCategory,
+          taggedCompanyIds: postTaggedCompanies.map((company) => company.id),
+        }),
       });
 
-      if (feedType === "feed" && (feedCategory === "all" || feedCategory === postCategory)) {
+      if (feedCategory === "all" || feedCategory === postCategory) {
         setPosts((current) => [result.post, ...current]);
       }
       setComments((current) => ({ ...current, [result.post.id]: [] }));
       setPostText("");
       setPostFiles([]);
+      setPostTaggedCompanies([]);
+      void loadTrendingHashtags();
       setStatus({ state: "", message: "" });
     } catch (error) {
       setStatus({
@@ -290,16 +347,20 @@ export function useCommunity() {
           token,
           { method: "POST" },
         );
-        
-        if (feedType === "bookmarks" && !result.bookmarked) {
-          setPosts((current) => current.filter(post => post.id !== postId));
-        } else {
-          setPosts((current) =>
-            current.map((post) =>
-              post.id === postId ? { ...post, bookmarkedByMe: result.bookmarked } : post,
-            ),
+
+        setPosts((current) => {
+          if (feedCategory === "saved" && !result.bookmarked) {
+            return current.filter((post) => post.id !== postId);
+          }
+          return current.map((post) =>
+            post.id === postId ? { ...post, bookmarkedByMe: result.bookmarked } : post,
           );
-        }
+        });
+
+        setStatus({
+          state: "info",
+          message: result.bookmarked ? "Post saved to your bookmarks." : "Post removed from bookmarks.",
+        });
       } catch (error) {
         setStatus({
           state: "error",
@@ -308,16 +369,101 @@ export function useCommunity() {
       }
     });
 
-  const submitComment = (postId: number) =>
+  const sharePost = (postId: number) =>
+    withBusy(`share:${postId}`, async () => {
+      const url = `${window.location.origin}/community?post=${postId}`;
+      let copied = false;
+      try {
+        if (navigator?.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        }
+      } catch {
+        // Fallback for non-secure contexts
+      }
+
+      try {
+        const result = await requestCommunityJson<{ shared: boolean; shareCount: number }>(
+          `/api/community/posts/${postId}/share`,
+          token,
+          { method: "POST" },
+        );
+        setPosts((current) =>
+          current.map((post) =>
+            post.id === postId
+              ? { ...post, sharedByMe: result.shared, shareCount: result.shareCount }
+              : post,
+          ),
+        );
+        setStatus({
+          state: "info",
+          message: copied ? "Post link copied to clipboard!" : result.shared ? "Post shared!" : "Post unshared.",
+        });
+      } catch (error) {
+        setStatus({
+          state: "error",
+          message: error instanceof Error ? error.message : "Could not update share.",
+        });
+      }
+    });
+
+  const editPost = (postId: number, updates: PostUpdatePayload) =>
+    withBusy(`edit:${postId}`, async () => {
+      try {
+        const result = await requestCommunityJson<{ post: CommunityPost }>(
+          `/api/community/posts/${postId}`,
+          token,
+          { method: "PATCH", body: JSON.stringify(updates) },
+        );
+        setPosts((current) =>
+          current.map((post) => (post.id === postId ? { ...post, ...result.post } : post)),
+        );
+        void loadTrendingHashtags();
+        setStatus({ state: "", message: "" });
+      } catch (error) {
+        setStatus({
+          state: "error",
+          message: error instanceof Error ? error.message : "Could not update the post.",
+        });
+        throw error;
+      }
+    });
+
+  const deletePost = (postId: number) =>
+    withBusy(`delete:${postId}`, async () => {
+      try {
+        await requestCommunityJson(`/api/community/posts/${postId}`, token, { method: "DELETE" });
+        setPosts((current) => current.filter((post) => post.id !== postId));
+        setComments((current) => {
+          const next = { ...current };
+          delete next[postId];
+          return next;
+        });
+        void loadTrendingHashtags();
+        setStatus({ state: "", message: "" });
+      } catch (error) {
+        setStatus({
+          state: "error",
+          message: error instanceof Error ? error.message : "Could not delete the post.",
+        });
+      }
+    });
+
+  const submitComment = (postId: number, parentCommentId?: number | null, customText?: string) =>
     withBusy(`comment:${postId}`, async () => {
-      const text = (commentDrafts[postId] ?? "").trim();
+      const text = (customText ?? commentDrafts[postId] ?? "").trim();
       if (!text) return;
 
       try {
+        const payload: { body: string; parentCommentId?: number } = { body: text };
+        if (parentCommentId) {
+          payload.parentCommentId = parentCommentId;
+        }
+
         const result = await requestCommunityJson<{ comment: CommunityComment }>(
           `/api/community/posts/${postId}/comments`,
           token,
-          { method: "POST", body: JSON.stringify({ body: text }) },
+          { method: "POST", body: JSON.stringify(payload) },
         );
         setComments((current) => ({
           ...current,
@@ -326,7 +472,9 @@ export function useCommunity() {
         setPosts((current) =>
           current.map((post) => (post.id === postId ? { ...post, commentCount: post.commentCount + 1 } : post)),
         );
-        setCommentDrafts((drafts) => ({ ...drafts, [postId]: "" }));
+        if (customText === undefined) {
+          setCommentDrafts((drafts) => ({ ...drafts, [postId]: "" }));
+        }
       } catch (error) {
         setStatus({
           state: "error",
@@ -341,17 +489,21 @@ export function useCommunity() {
     status,
     posts,
     hasMore,
-    feedType,
-    setFeedType,
     feedCategory,
     setFeedCategory,
+    feedHashtag,
+    setFeedHashtag,
     postCategory,
     setPostCategory,
+    postTaggedCompanies,
+    setPostTaggedCompanies,
     loadMore: () => void loadFeed(true),
     comments,
     connections,
     requests,
     suggestions,
+    trendingTopics,
+    loadTrendingHashtags,
     postText,
     setPostText,
     postFiles,
@@ -367,9 +519,14 @@ export function useCommunity() {
     respondToRequest,
     toggleLike,
     toggleBookmark,
+    sharePost,
+    editPost,
+    deletePost,
     submitComment,
     loadComments,
     profile,
     profileLoading,
+    updateProfile,
+    token,
   };
 }
