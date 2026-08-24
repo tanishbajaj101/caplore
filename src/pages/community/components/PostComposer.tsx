@@ -1,16 +1,21 @@
 import type { ChangeEvent, FormEvent } from "react";
 import { CommunityIcon } from "./CommunityIcon";
 import { CategorySelect } from "./CategorySelect";
+import { MentionTextarea } from "./MentionTextarea";
+import type { CompanySearchResult } from "../types";
 
 type PostComposerProps = {
   initials: string;
+  token: string;
   postFiles: File[];
   postText: string;
   postCategory: string;
+  postTaggedCompanies: CompanySearchResult[];
   posting: boolean;
   previews: string[];
   onChangeText: (text: string) => void;
   onChangeCategory: (category: string) => void;
+  onChangeTaggedCompanies: (companies: CompanySearchResult[]) => void;
   onFilesChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onRemoveImage: (index: number) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -18,13 +23,16 @@ type PostComposerProps = {
 
 export function PostComposer({
   initials,
+  token,
   postFiles,
   postText,
   postCategory,
+  postTaggedCompanies,
   posting,
   previews,
   onChangeText,
   onChangeCategory,
+  onChangeTaggedCompanies,
   onFilesChange,
   onRemoveImage,
   onSubmit,
@@ -33,13 +41,17 @@ export function PostComposer({
     <form className="composer-card" onSubmit={onSubmit}>
       <div className="composer-main-row">
         <i>{initials}</i>
-        <textarea
+        <MentionTextarea
+          token={token}
           value={postText}
-          onChange={(event) => onChangeText(event.target.value)}
-          placeholder="Share a deal insight, market update, or question with your network..."
+          onChangeValue={onChangeText}
+          taggedCompanies={postTaggedCompanies}
+          onChangeTaggedCompanies={onChangeTaggedCompanies}
+          placeholder="Share a deal insight, market update, or question with your network... Type @ to tag a company"
           maxLength={4000}
         />
       </div>
+
       {postFiles.length > 0 && (
         <div className="composer-preview">
           {postFiles.map((file, index) => (
@@ -76,4 +88,3 @@ export function PostComposer({
     </form>
   );
 }
-

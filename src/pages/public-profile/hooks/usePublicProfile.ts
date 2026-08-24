@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ApiError, AuthUser, PublicProfile } from "../types";
 import { apiBaseUrl } from "../../../api/config";
+import { updateProfile as updateProfileRequest, type ProfileUpdateInput } from "../../../api/profile";
 const AUTH_STORAGE_KEY = "caplore_auth";
 
 function readUser(): AuthUser {
@@ -131,6 +132,13 @@ export function usePublicProfile(username: string) {
     }
   };
 
+  const updateProfile = async (updates: ProfileUpdateInput) => {
+    if (!user.token || !user.username) throw new Error("You must be logged in to edit your profile.");
+    const updated = await updateProfileRequest(user.username, user.token, updates);
+    setProfile(updated);
+    return updated;
+  };
+
   const copyShareLink = async () => {
     try {
       if (navigator.clipboard) {
@@ -164,5 +172,6 @@ export function usePublicProfile(username: string) {
     isLoggedIn,
     sendConnect,
     copyShareLink,
+    updateProfile,
   };
 }

@@ -7,6 +7,11 @@ export type AuthUser = {
 export type PublicProfile = {
   username: string;
   name: string;
+  headline: string;
+  firm: string;
+  bio: string;
+  location: string;
+  roleCategory: string;
   memberSince: string;
   postCount: number;
   connectionCount: number;

@@ -29,8 +29,244 @@
 .app-topbar-search { display: flex; width: min(300px, 26vw); min-height: var(--app-topbar-control-size); align-items: center; gap: 9px; padding: 9px 13px; border: 1px solid var(--border); border-radius: 12px; color: var(--muted); background: #f9fafb; }
 .app-topbar-search input { width: 100%; border: 0; outline: 0; color: var(--navy); background: transparent; font-size: 14.5px; }
 
-.notification-button { position: relative; display: grid; width: var(--app-topbar-control-size); height: var(--app-topbar-control-size); flex: 0 0 var(--app-topbar-control-size); place-items: center; border: 1px solid var(--border); border-radius: 12px; color: #6b7280; background: #f9fafb; cursor: pointer; }
-.notification-button span { position: absolute; top: -5px; right: -5px; display: grid; width: 17px; height: 17px; place-items: center; border: 2px solid #fff; border-radius: 50%; color: #fff; background: var(--red); font-size: 8px; font-weight: 800; }
+.notification-wrap { position: relative; }
+.notification-button {
+  position: relative;
+  display: grid;
+  width: var(--app-topbar-control-size);
+  height: var(--app-topbar-control-size);
+  flex: 0 0 var(--app-topbar-control-size);
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: #6b7280;
+  background: #f9fafb;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.notification-button:hover,
+.notification-button.active {
+  background: #FBF6EC;
+  border-color: #E8C97A;
+  color: #7A5E1A;
+}
+.notif-badge-bubble {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 9px;
+  color: #fff;
+  background: #C9A24B;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(201, 162, 75, 0.4);
+}
+
+.notif-dropdown-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  background: #FFFFFF;
+  border: 0.8px solid #E8DFC8;
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgba(28, 26, 23, 0.14);
+  z-index: 100;
+  overflow: hidden;
+  animation: notifSlideDown 0.15s ease-out;
+}
+
+@keyframes notifSlideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.notif-dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px 11px;
+  border-bottom: 0.8px solid #EDE8DD;
+  background: #FDFBF7;
+}
+.notif-header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notif-header-title h3 {
+  margin: 0;
+  font-family: "Newsreader", serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #1C1A17;
+}
+.notif-unread-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: #FBF6EC;
+  color: #7A5E1A;
+  border: 0.5px solid #E8C97A;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.notif-mark-all-btn {
+  border: 0;
+  background: transparent;
+  color: #9C7339;
+  font-family: "DM Sans", sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.notif-mark-all-btn:hover {
+  color: #1C1A17;
+  text-decoration: underline;
+}
+
+.notif-dropdown-list {
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.notif-loading,
+.notif-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 20px;
+  text-align: center;
+  color: #8A8076;
+}
+.notif-empty-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: #F7F4EE;
+  color: #C9A24B;
+  margin-bottom: 10px;
+}
+.notif-empty p {
+  margin: 0;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1C1A17;
+}
+.notif-empty small {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #8A8076;
+}
+
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 18px;
+  border-bottom: 0.5px solid #EDE8DD;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.notif-item:last-child {
+  border-bottom: 0;
+}
+.notif-item:hover {
+  background: #FAF7F0;
+}
+.notif-item.unread {
+  background: #FDFBF7;
+}
+
+.notif-avatar-wrap {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.notif-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #E8DFC8;
+  color: #1C1A17;
+  font-family: "Newsreader", serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+.notif-badge-icon {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #FFFFFF;
+  font-size: 8.5px;
+}
+.badge-comment { background: #EAF2FB; }
+.badge-ack { background: #FEF3D6; }
+.badge-connect { background: #EAF6EE; }
+.badge-accepted { background: #E0F2E4; }
+.badge-mention { background: #F3E8FF; }
+
+.notif-content {
+  flex: 1;
+  min-width: 0;
+}
+.notif-text {
+  margin: 0;
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #1C1A17;
+}
+.notif-text strong {
+  font-weight: 600;
+  color: #1C1A17;
+}
+.notif-snippet {
+  color: #8A8076;
+}
+.notif-time {
+  display: block;
+  font-family: "DM Sans", sans-serif;
+  font-size: 11px;
+  color: #8A8076;
+  opacity: 0.85;
+  margin-top: 3px;
+}
+
+.notif-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #C9A24B;
+  flex-shrink: 0;
+  margin-top: 5px;
+  box-shadow: 0 0 0 2px rgba(201, 162, 75, 0.2);
+}
 
 .account-wrap { position: relative; }
 .account-chip { display: flex; min-height: var(--app-topbar-control-size); align-items: center; gap: 9px; padding: 4px 11px 4px 4px; border: 1px solid var(--border); border-radius: 12px; color: var(--navy); background: #f9fafb; cursor: pointer; }

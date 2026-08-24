@@ -4,10 +4,12 @@ import { AppSidebar } from "../../components/navigation/AppSidebar";
 import { useSidebarState } from "../../hooks/useSidebarState";
 import { initialsFor } from "../../utils/person";
 import { CommunityRightRail } from "./components/CommunityRightRail";
+import { CommunitySubNav } from "./components/CommunitySubNav";
 import { AppTopbar } from "../../components/navigation/AppTopbar";
 import { PasswordDialog } from "../../components/auth/PasswordDialog";
 import { useChangePassword } from "../../hooks/useChangePassword";
 import { FeedList } from "./components/FeedList";
+import { PeopleConnectModal } from "./components/PeopleConnectModal";
 import { PostComposer } from "./components/PostComposer";
 import { ProfileCard, SkeletonProfile } from "./components/ProfileCard";
 import { useCommunity } from "./hooks/useCommunity";
@@ -15,6 +17,8 @@ import { useCommunity } from "./hooks/useCommunity";
 export default function CommunityApp() {
   const [sidebarOpen, setSidebarOpen] = useSidebarState();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [peopleModalOpen, setPeopleModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("feed");
   const community = useCommunity();
   const displayName = community.user.name || community.user.username || "Investor";
   const initials = initialsFor(community.user.name, community.user.username);
@@ -27,8 +31,6 @@ export default function CommunityApp() {
     closePasswordForm,
     changePassword,
   } = useChangePassword(community.user, () => setAccountOpen(false));
-
-  const myPostCount = community.posts.filter((post) => post.authorUsername === community.user.username).length;
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -74,85 +76,98 @@ export default function CommunityApp() {
         )}
 
         <main className="community-workspace">
-          <aside className="community-left-rail">
-            {community.profileLoading ? (
-              <SkeletonProfile />
-            ) : (
-              <ProfileCard
-                connectionCount={community.connections.length}
-                displayName={community.profile?.name || displayName}
-                initials={initialsFor(community.profile?.name || displayName, community.profile?.username || community.user.username)}
-                postCount={myPostCount}
-                username={community.profile?.username || community.user.username}
-              />
-            )}
-          </aside>
+          <CommunitySubNav activeTab={activeTab} onSelectTab={setActiveTab} />
 
-          <section className="community-feed-column">
-            {community.status.message && (
-              <p className={`community-status ${community.status.state}`}>{community.status.message}</p>
-            )}
+          <div className="community-columns">
+            <aside className="community-left-rail">
+              {community.profileLoading ? (
+                <SkeletonProfile />
+              ) : (
+                <ProfileCard
+                  profile={community.profile}
+                  displayName={community.profile?.name || displayName}
+                  initials={initialsFor(community.profile?.name || displayName, community.profile?.username || community.user.username)}
+                  onUpdateProfile={community.updateProfile}
+                />
+              )}
+            </aside>
 
-            <nav className="community-feed-tabs">
-              <button 
-                className={community.feedType === "feed" ? "active" : ""} 
-                onClick={() => community.setFeedType("feed")}
-              >
-                Feed
-              </button>
-              <button 
-                className={community.feedType === "bookmarks" ? "active" : ""} 
-                onClick={() => community.setFeedType("bookmarks")}
-              >
-                Bookmarks
-              </button>
-            </nav>
+            <section className="community-feed-column">
+              {community.status.message && (
+                <p className={`community-status ${community.status.state}`}>{community.status.message}</p>
+              )}
 
-            {community.feedType === "feed" && (
-              <PostComposer
-                initials={initials}
-                postFiles={community.postFiles}
-                postText={community.postText}
-                postCategory={community.postCategory}
-                posting={community.posting}
-                previews={community.previews}
-                onChangeText={community.setPostText}
-                onChangeCategory={community.setPostCategory}
-                onFilesChange={community.handleFiles}
-                onRemoveImage={community.removeImage}
-                onSubmit={community.createPost}
-              />
-            )}
+              {activeTab === "feed" ? (
+                <>
+                  <PostComposer
+                    initials={initials}
+                    token={community.token}
+                    postFiles={community.postFiles}
+                    postText={community.postText}
+                    postCategory={community.postCategory}
+                    postTaggedCompanies={community.postTaggedCompanies}
+                    posting={community.posting}
+                    previews={community.previews}
+                    onChangeText={community.setPostText}
+                    onChangeCategory={community.setPostCategory}
+                    onChangeTaggedCompanies={community.setPostTaggedCompanies}
+                    onFilesChange={community.handleFiles}
+                    onRemoveImage={community.removeImage}
+                    onSubmit={community.createPost}
+                  />
 
-            <FeedList
+                  <FeedList
+                    busyIds={community.busyIds}
+                    commentDrafts={community.commentDrafts}
+                    comments={community.comments}
+                    loading={community.loading}
+                    posts={community.posts}
+                    feedCategory={community.feedCategory}
+                    feedHashtag={community.feedHashtag}
+                    hasMore={community.hasMore}
+                    viewerUsername={community.user.username ?? ""}
+                    viewerInitials={initials}
+                    token={community.token}
+                    setFeedCategory={community.setFeedCategory}
+                    setFeedHashtag={community.setFeedHashtag}
+                    setCommentDrafts={community.setCommentDrafts}
+                    onSubmitComment={community.submitComment}
+                    onToggleLike={community.toggleLike}
+                    onToggleBookmark={community.toggleBookmark}
+                    onShare={community.sharePost}
+                    onEditPost={community.editPost}
+                    onDeletePost={community.deletePost}
+                    onLoadComments={community.loadComments}
+                    onLoadMore={community.loadMore}
+                  />
+                </>
+              ) : (
+                <p className="empty-feed">This section is coming soon.</p>
+              )}
+            </section>
+
+            <CommunityRightRail
               busyIds={community.busyIds}
-              commentDrafts={community.commentDrafts}
-              comments={community.comments}
-              loading={community.loading}
-              posts={community.posts}
-              feedType={community.feedType}
-              feedCategory={community.feedCategory}
-              hasMore={community.hasMore}
-              setFeedCategory={community.setFeedCategory}
-              setCommentDrafts={community.setCommentDrafts}
-              onSubmitComment={community.submitComment}
-              onToggleLike={community.toggleLike}
-              onToggleBookmark={community.toggleBookmark}
-              onLoadComments={community.loadComments}
-              onLoadMore={community.loadMore}
+              requests={community.requests}
+              suggestions={community.suggestions}
+              trendingTopics={community.trendingTopics}
+              onRespondToRequest={community.respondToRequest}
+              onSendConnectionRequest={community.sendConnectionRequest}
+              onSelectHashtag={(tag) => community.setFeedHashtag(tag)}
+              onOpenConnectModal={() => setPeopleModalOpen(true)}
             />
-          </section>
-
-          <CommunityRightRail
-            busyIds={community.busyIds}
-            requests={community.requests}
-            suggestions={community.suggestions}
-            onRespondToRequest={community.respondToRequest}
-            onSendConnectionRequest={community.sendConnectionRequest}
-          />
+          </div>
         </main>
       </div>
+
+      <PeopleConnectModal
+        isOpen={peopleModalOpen}
+        onClose={() => setPeopleModalOpen(false)}
+        token={community.token}
+        onSendConnectionRequest={community.sendConnectionRequest}
+        onRespondToRequest={community.respondToRequest}
+        busyIds={community.busyIds}
+      />
     </div>
   );
 }
-

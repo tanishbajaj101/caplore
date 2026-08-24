@@ -15,6 +15,7 @@ export default function PublicProfileApp({ username }: { username: string }) {
     isLoggedIn,
     sendConnect,
     copyShareLink,
+    updateProfile,
   } = usePublicProfile(username);
 
   return (
@@ -40,6 +41,7 @@ export default function PublicProfileApp({ username }: { username: string }) {
             copied={copied}
             onConnect={sendConnect}
             onCopyShareLink={copyShareLink}
+            onUpdateProfile={updateProfile}
           />
         )}
       </main>

@@ -1,4 +1,7 @@
+import { useState } from "react";
+import type { ProfileUpdateInput } from "../../../api/profile";
 import type { PublicProfile } from "../types";
+import { EditProfileModal } from "./EditProfileModal";
 
 function initialsFor(name?: string, username?: string) {
   return (name || username || "?")
@@ -25,6 +28,7 @@ type PublicProfileCardProps = {
   copied: boolean;
   onConnect: () => void;
   onCopyShareLink: () => void;
+  onUpdateProfile: (updates: ProfileUpdateInput) => Promise<unknown>;
 };
 
 export function PublicProfileCard({
@@ -37,8 +41,12 @@ export function PublicProfileCard({
   copied,
   onConnect,
   onCopyShareLink,
+  onUpdateProfile,
 }: PublicProfileCardProps) {
   const initials = initialsFor(profile.name, profile.username);
+  const [editOpen, setEditOpen] = useState(false);
+
+  const headlineLine = [profile.headline, profile.firm].filter(Boolean).join(" · ");
 
   return (
     <div className="pub-profile-card">
@@ -48,18 +56,31 @@ export function PublicProfileCard({
       <div className="pub-profile-body">
         <h1>{profile.name}</h1>
         <p className="pub-profile-username">@{profile.username}</p>
+        {headlineLine && <p className="pub-profile-headline">{headlineLine}</p>}
+        {profile.location && <p className="pub-profile-location">{profile.location}</p>}
         <p className="pub-profile-since">Member since {formatMemberSince(profile.memberSince)}</p>
+        {profile.bio && <p className="pub-profile-bio">{profile.bio}</p>}
 
         <div className="pub-profile-actions">
           {isOwnProfile && (
-            <button
-              id="share-profile-btn"
-              type="button"
-              className={`pub-btn pub-btn-secondary ${copied ? "copied" : ""}`}
-              onClick={() => void onCopyShareLink()}
-            >
-              {copied ? "Link copied" : "Share Profile"}
-            </button>
+            <>
+              <button
+                id="edit-profile-btn"
+                type="button"
+                className="pub-btn pub-btn-primary"
+                onClick={() => setEditOpen(true)}
+              >
+                Edit Profile
+              </button>
+              <button
+                id="share-profile-btn"
+                type="button"
+                className={`pub-btn pub-btn-secondary ${copied ? "copied" : ""}`}
+                onClick={() => void onCopyShareLink()}
+              >
+                {copied ? "Link copied" : "Share Profile"}
+              </button>
+            </>
           )}
           {isLoggedIn && !isOwnProfile && !isConnected && (
             <button
@@ -76,6 +97,15 @@ export function PublicProfileCard({
 
         {connectError && <p className="pub-profile-error-inline">{connectError}</p>}
       </div>
+
+      {isOwnProfile && (
+        <EditProfileModal
+          isOpen={editOpen}
+          profile={profile}
+          onClose={() => setEditOpen(false)}
+          onSave={onUpdateProfile}
+        />
+      )}
 
       <dl className="pub-profile-stats">
         <div className="pub-stat-cell">
